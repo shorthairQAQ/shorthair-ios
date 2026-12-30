@@ -32,45 +32,57 @@ struct SongPickerSheet: View {
 
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
-        NavigationStack {
-            ZStack {
-                BlogBackgroundView(snowfallEnabled: false)
-
-                VStack(spacing: 12) {
-                    Picker("选歌方式", selection: $mode) {
-                        ForEach(PickerMode.allCases) { m in
-                            Text(m.rawValue).tag(m)
-                        }
+        VStack(spacing: 0) {
+            BlogTopBar(
+                leading: {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("关闭")
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundStyle(p.inkSecondary)
+                            .frame(minWidth: 44, minHeight: 36, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                },
+                center: {
+                    Text("分享一首歌")
+                        .font(BlogFont.serif(17.5, weight: .semibold))
+                        .foregroundStyle(p.ink)
+                }
+            )
 
-                    if mode == .search {
-                        searchBar(p: p)
+            VStack(spacing: 12) {
+                Picker("选歌方式", selection: $mode) {
+                    ForEach(PickerMode.allCases) { m in
+                        Text(m.rawValue).tag(m)
                     }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
 
-                    contentList(p: p)
-                }
-            }
-            .navigationTitle("分享一首歌")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
-                        .foregroundStyle(p.inkSecondary)
-                }
-            }
-            .onChange(of: mode) { _, newMode in
-                if newMode == .playlist && playlistSongs.isEmpty {
-                    loadPlaylist()
-                }
-            }
-            .onAppear {
-                detectClipboardSongLink()
                 if mode == .search {
-                    searchFocused = true
+                    searchBar(p: p)
                 }
+
+                contentList(p: p)
+            }
+        }
+        .background {
+            BlogBackgroundView(snowfallEnabled: false)
+        }
+        .onChange(of: mode) { _, newMode in
+            if newMode == .playlist && playlistSongs.isEmpty {
+                loadPlaylist()
+            }
+        }
+        .onAppear {
+            detectClipboardSongLink()
+            if mode == .search {
+                searchFocused = true
             }
         }
     }

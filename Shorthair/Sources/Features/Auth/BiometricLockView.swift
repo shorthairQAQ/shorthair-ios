@@ -10,7 +10,6 @@ struct BiometricLockView: View {
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
         ZStack {
-            BlogBackgroundView(snowfallEnabled: true)
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .ignoresSafeArea()
@@ -59,6 +58,9 @@ struct BiometricLockView: View {
                 .disabled(isAuthenticating)
                 .buttonStyle(.plain)
             }
+        }
+        .background {
+            BlogBackgroundView(snowfallEnabled: true)
         }
         .onAppear {
             authenticate()

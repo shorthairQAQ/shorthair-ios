@@ -60,22 +60,23 @@ private struct BootstrapSplashView: View {
 
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
-        ZStack {
+        VStack(spacing: 16) {
+            Image("AvatarDefault")
+                .resizable()
+                .scaledToFill()
+                .frame(width: 78, height: 78)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(p.sakura.opacity(0.6), lineWidth: 2))
+                .shadow(color: p.shadowColor, radius: 12, x: 0, y: 5)
+            Text("shorthair's studio")
+                .font(BlogFont.serif(20, weight: .semibold))
+                .foregroundStyle(p.ink)
+            ProgressView()
+                .tint(p.rose)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
             BlogBackgroundView(snowfallEnabled: snowfallEnabled)
-            VStack(spacing: 16) {
-                Image("AvatarDefault")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 78, height: 78)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(p.sakura.opacity(0.6), lineWidth: 2))
-                    .shadow(color: p.shadowColor, radius: 12, x: 0, y: 5)
-                Text("shorthair's studio")
-                    .font(BlogFont.serif(20, weight: .semibold))
-                    .foregroundStyle(p.ink)
-                ProgressView()
-                    .tint(p.rose)
-            }
         }
     }
 }

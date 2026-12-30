@@ -16,10 +16,7 @@ struct LoginView: View {
 
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
-        ZStack {
-            BlogBackgroundView(snowfallEnabled: appState.snowfallEnabled)
-
-            ScrollView {
+        ScrollView {
                 VStack(spacing: 24) {
                     Spacer(minLength: 46)
 
@@ -208,10 +205,12 @@ struct LoginView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-        }
-        .onAppear {
-            serverInput = appState.api.baseURLString
-        }
+            .background {
+                BlogBackgroundView(snowfallEnabled: appState.snowfallEnabled)
+            }
+            .onAppear {
+                serverInput = appState.api.baseURLString
+            }
     }
 
     private var displayHost: String {

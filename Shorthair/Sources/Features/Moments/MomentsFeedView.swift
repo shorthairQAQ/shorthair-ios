@@ -54,194 +54,217 @@ struct MomentsFeedView: View {
 
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
-        NavigationStack {
-            ZStack {
-                BlogBackgroundView(snowfallEnabled: appState.snowfallEnabled)
-
-                ScrollView {
-                    LazyVStack(spacing: 14) {
-                        // WeChat-inspired Editorial Hero Card
-                        heroHeader(p: p)
-
-                        // Search + Filter Chips
-                        searchAndFilters(p: p)
-
-                        if isLoading && moments.isEmpty {
-                            VStack(spacing: 12) {
-                                ProgressView()
-                                    .tint(p.rose)
-                                Text("正在同步说说…")
-                                    .font(.system(size: 13.5))
-                                    .foregroundStyle(p.inkMuted)
-                            }
-                            .padding(.top, 56)
-                        } else if let errorMessage, moments.isEmpty {
-                            VStack(spacing: 12) {
-                                Image(systemName: "wifi.exclamationmark")
-                                    .font(.system(size: 30))
-                                    .foregroundStyle(p.inkMuted)
-                                Text(errorMessage)
-                                    .font(.system(size: 13.5))
-                                    .foregroundStyle(p.inkSecondary)
-                                Button("重新加载") {
-                                    Task { await loadData() }
-                                }
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 9)
-                                .background(Capsule().fill(p.roseButtonGradient))
-                            }
-                            .padding(.top, 56)
-                        } else if filteredMoments.isEmpty {
-                            VStack(spacing: 10) {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 28, weight: .light))
-                                    .foregroundStyle(p.inkMuted)
-                                Text(searchText.isEmpty ? "还没有说说，点右上角发第一条吧" : "没有找到匹配的说说")
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(p.inkMuted)
-                            }
-                            .padding(.top, 52)
-                        } else {
-                            ForEach(visibleMoments) { item in
-                                MomentCardView(
-                                    moment: item,
-                                    siteComments: commentsMap[String(item.id)] ?? [],
-                                    avatarURL: avatarURL,
-                                    api: appState.api,
-                                    audioPlayer: appState.audioPlayer,
-                                    onTapPhoto: { urls, idx in
-                                        lightbox = LightboxPresentation(
-                                            items: urls.map { .remote($0) },
-                                            initialIndex: idx
-                                        )
-                                    },
-                                    onTapDetail: {
-                                        detailMoment = item
-                                    },
-                                    onDelete: {
-                                        pendingDeleteMoment = item
-                                    }
-                                )
-                                .onAppear {
-                                    if item.id == visibleMoments.last?.id && shownLimit < filteredMoments.count {
-                                        shownLimit += 25
-                                    }
-                                }
-                            }
-
-                            if shownLimit < filteredMoments.count {
-                                Button {
-                                    shownLimit += 25
-                                } label: {
-                                    Text("加载更多（剩余 \(filteredMoments.count - shownLimit) 条）")
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(p.lavender)
-                                        .padding(.horizontal, 18)
-                                        .padding(.vertical, 9)
-                                        .background(
-                                            Capsule()
-                                                .fill(p.cardBg)
-                                                .overlay(Capsule().stroke(p.lavender.opacity(0.4), lineWidth: 1))
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.vertical, 6)
-                            }
-                        }
-
-                        Spacer(minLength: 112)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
-                }
-                .refreshable {
-                    await loadData(showHaptic: true)
-                }
-                .scrollDismissesKeyboard(.interactively)
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+        VStack(spacing: 0) {
+            BlogTopBar(
+                leading: {
                     HStack(spacing: 7) {
                         Image(systemName: colorScheme == .dark ? "snowflake" : "camera.macro")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(p.rose)
                         Text("说说")
-                            .font(BlogFont.serif(19, weight: .semibold))
+                            .font(BlogFont.serif(20, weight: .semibold))
                             .foregroundStyle(p.ink)
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    // Iconic WeChat Moments top-right camera compose trigger
-                    Button {
-                        Haptics.medium()
-                        appState.showMomentComposer = true
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "camera.fill")
-                                .font(.system(size: 13.5, weight: .semibold))
-                            Text("发说说")
-                                .font(.system(size: 13.5, weight: .semibold))
+                    .fixedSize()
+                },
+                trailing: {
+                    HStack(spacing: 8) {
+                        // Quick theme toggle (Sakura Paper <-> Winter Night), matching web blog navbar
+                        Button {
+                            Haptics.light()
+                            let next: AppAppearance = (colorScheme == .dark) ? .paper : .winter
+                            appState.appearance = next
+                            appState.showToast(next == .paper ? "已切至信笺樱花" : "已切至冬日雪夜")
+                        } label: {
+                            Image(systemName: colorScheme == .dark ? "sun.max.fill" : "moon.stars.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(p.inkSecondary)
+                                .frame(width: 34, height: 34)
+                                .background(
+                                    Circle()
+                                        .fill(p.cardBg)
+                                        .overlay(Circle().stroke(p.cardBorder, lineWidth: 1))
+                                )
                         }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(p.roseButtonGradient))
-                        .shadow(color: p.rose.opacity(0.28), radius: 6, x: 0, y: 3)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .sheet(item: $detailMoment) { item in
-                MomentDetailSheet(
-                    moment: item,
-                    siteComments: commentsMap[String(item.id)] ?? [],
-                    avatarURL: avatarURL,
-                    api: appState.api,
-                    audioPlayer: appState.audioPlayer,
-                    onDelete: {
-                        Task { await performDelete(item) }
-                    }
-                )
-            }
-            .fullScreenCover(item: $lightbox) { pres in
-                MediaLightboxView(presentation: pres)
-            }
-            .confirmationDialog(
-                "删除这条说说？",
-                isPresented: Binding(
-                    get: { pendingDeleteMoment != nil },
-                    set: { if !$0 { pendingDeleteMoment = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("删除", role: .destructive) {
-                    if let target = pendingDeleteMoment {
-                        pendingDeleteMoment = nil
-                        Task { await performDelete(target) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("切换主题")
+
+                        // Iconic WeChat Moments top-right camera compose trigger
+                        Button {
+                            Haptics.medium()
+                            appState.showMomentComposer = true
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                Text("发说说")
+                                    .font(.system(size: 13.5, weight: .semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(p.roseButtonGradient))
+                            .shadow(color: p.rose.opacity(0.28), radius: 6, x: 0, y: 3)
+                        }
+                        .buttonStyle(.plain)
+                        .fixedSize()
                     }
                 }
-                Button("取消", role: .cancel) { pendingDeleteMoment = nil }
-            } message: {
-                Text("删除后不可恢复。")
-            }
-            .onChange(of: appState.momentsRefreshToken) { _, _ in
-                Task { await loadData() }
-            }
-            .onChange(of: appState.lastPublishedMoment) { _, published in
-                guard let published else { return }
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-                    moments.removeAll { $0.id == published.id }
-                    moments.insert(published, at: 0)
+            )
+
+            ScrollView {
+                LazyVStack(spacing: 14) {
+                    // WeChat-inspired Editorial Hero Card
+                    heroHeader(p: p)
+
+                    // Search + Filter Chips
+                    searchAndFilters(p: p)
+
+                    if isLoading && moments.isEmpty {
+                        VStack(spacing: 12) {
+                            ProgressView()
+                                .tint(p.rose)
+                            Text("正在同步说说…")
+                                .font(.system(size: 13.5))
+                                .foregroundStyle(p.inkMuted)
+                        }
+                        .padding(.top, 56)
+                    } else if let errorMessage, moments.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "wifi.exclamationmark")
+                                .font(.system(size: 30))
+                                .foregroundStyle(p.inkMuted)
+                            Text(errorMessage)
+                                .font(.system(size: 13.5))
+                                .foregroundStyle(p.inkSecondary)
+                            Button("重新加载") {
+                                Task { await loadData() }
+                            }
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 9)
+                            .background(Capsule().fill(p.roseButtonGradient))
+                        }
+                        .padding(.top, 56)
+                    } else if filteredMoments.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 28, weight: .light))
+                                .foregroundStyle(p.inkMuted)
+                            Text(searchText.isEmpty ? "还没有说说，点右上角发第一条吧" : "没有找到匹配的说说")
+                                .font(.system(size: 14))
+                                .foregroundStyle(p.inkMuted)
+                        }
+                        .padding(.top, 52)
+                    } else {
+                        ForEach(visibleMoments) { item in
+                            MomentCardView(
+                                moment: item,
+                                siteComments: commentsMap[String(item.id)] ?? [],
+                                avatarURL: avatarURL,
+                                api: appState.api,
+                                audioPlayer: appState.audioPlayer,
+                                onTapPhoto: { urls, idx in
+                                    lightbox = LightboxPresentation(
+                                        items: urls.map { .remote($0) },
+                                        initialIndex: idx
+                                    )
+                                },
+                                onTapDetail: {
+                                    detailMoment = item
+                                },
+                                onDelete: {
+                                    pendingDeleteMoment = item
+                                }
+                            )
+                            .onAppear {
+                                if item.id == visibleMoments.last?.id && shownLimit < filteredMoments.count {
+                                    shownLimit += 25
+                                }
+                            }
+                        }
+
+                        if shownLimit < filteredMoments.count {
+                            Button {
+                                shownLimit += 25
+                            } label: {
+                                Text("加载更多（剩余 \(filteredMoments.count - shownLimit) 条）")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(p.lavender)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 9)
+                                    .background(
+                                        Capsule()
+                                            .fill(p.cardBg)
+                                            .overlay(Capsule().stroke(p.lavender.opacity(0.4), lineWidth: 1))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.vertical, 6)
+                        }
+                    }
+
+                    Spacer(minLength: 112)
                 }
-                appState.lastPublishedMoment = nil
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
             }
-            .task {
-                if moments.isEmpty {
-                    await loadData()
+            .refreshable {
+                await loadData(showHaptic: true)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .background {
+            BlogBackgroundView(snowfallEnabled: appState.snowfallEnabled)
+        }
+        .sheet(item: $detailMoment) { item in
+            MomentDetailSheet(
+                moment: item,
+                siteComments: commentsMap[String(item.id)] ?? [],
+                avatarURL: avatarURL,
+                api: appState.api,
+                audioPlayer: appState.audioPlayer,
+                onDelete: {
+                    Task { await performDelete(item) }
                 }
+            )
+        }
+        .fullScreenCover(item: $lightbox) { pres in
+            MediaLightboxView(presentation: pres)
+        }
+        .confirmationDialog(
+            "删除这条说说？",
+            isPresented: Binding(
+                get: { pendingDeleteMoment != nil },
+                set: { if !$0 { pendingDeleteMoment = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除", role: .destructive) {
+                if let target = pendingDeleteMoment {
+                    pendingDeleteMoment = nil
+                    Task { await performDelete(target) }
+                }
+            }
+            Button("取消", role: .cancel) { pendingDeleteMoment = nil }
+        } message: {
+            Text("删除后不可恢复。")
+        }
+        .onChange(of: appState.momentsRefreshToken) { _, _ in
+            Task { await loadData() }
+        }
+        .onChange(of: appState.lastPublishedMoment) { _, published in
+            guard let published else { return }
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                moments.removeAll { $0.id == published.id }
+                moments.insert(published, at: 0)
+            }
+            appState.lastPublishedMoment = nil
+        }
+        .task {
+            if moments.isEmpty {
+                await loadData()
             }
         }
     }
@@ -250,30 +273,33 @@ struct MomentsFeedView: View {
 
     private func heroHeader(p: BlogPalette) -> some View {
         ZStack(alignment: .bottomLeading) {
-            // Subtle cover banner echoing blog atmosphere
-            ZStack {
-                if colorScheme == .dark {
-                    Image("WinterBackdrop")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(height: 118)
-                        .clipped()
-                        .overlay(
-                            LinearGradient(
-                                colors: [Color.black.opacity(0.18), Color(hex: 0x161B2B, alpha: 0.92)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
+            // Strictly width-clamped cover banner echoing blog atmosphere
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: 118)
+                .overlay {
+                    if colorScheme == .dark {
+                        Image("WinterBackdrop")
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        LinearGradient(
+                            colors: [Color(hex: 0xFFE3F0), Color(hex: 0xEFE3FF), Color(hex: 0xFFF9FB)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         )
-                } else {
-                    LinearGradient(
-                        colors: [Color(hex: 0xFFE3F0), Color(hex: 0xEFE3FF), Color(hex: 0xFFF9FB)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .frame(height: 118)
+                    }
                 }
-            }
+                .overlay {
+                    if colorScheme == .dark {
+                        LinearGradient(
+                            colors: [Color.black.opacity(0.18), Color(hex: 0x161B2B, alpha: 0.92)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                }
+                .clipped()
 
             HStack(alignment: .center, spacing: 13) {
                 CachedAsyncImage(url: avatarURL) {

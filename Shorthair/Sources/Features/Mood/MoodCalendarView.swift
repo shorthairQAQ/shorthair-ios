@@ -69,66 +69,20 @@ struct MoodCalendarView: View {
 
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
-        NavigationStack {
-            ZStack {
-                BlogBackgroundView(snowfallEnabled: appState.snowfallEnabled)
-
-                ScrollView {
-                    VStack(spacing: 14) {
-                        // Top segmented switcher
-                        Picker("视图", selection: $subMode) {
-                            ForEach(SubMode.allCases) { m in
-                                Text(m.rawValue).tag(m)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-
-                        // Quick Check-in Banner if today has no mood yet
-                        if recordsByDate[todayKey] == nil && subMode == .calendar {
-                            todayPromptBanner(p: p)
-                        }
-
-                        // Month Header (shared between Calendar & Charts)
-                        monthHeaderCard(p: p)
-
-                        if subMode == .calendar {
-                            calendarCard(p: p)
-
-                            if let selectedDateKey {
-                                stickerPickerCard(for: selectedDateKey, p: p)
-                                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                            }
-                        } else {
-                            MoodChartsView(
-                                year: viewYear,
-                                month: viewMonth,
-                                daysInMonth: daysInMonth,
-                                points: monthPoints
-                            )
-                        }
-
-                        Spacer(minLength: 110)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                }
-                .refreshable {
-                    await loadMoods()
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+        VStack(spacing: 0) {
+            BlogTopBar(
+                leading: {
                     HStack(spacing: 7) {
                         Image(systemName: "face.smiling")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(p.rose)
                         Text("心情表")
-                            .font(BlogFont.serif(19, weight: .semibold))
+                            .font(BlogFont.serif(20, weight: .semibold))
                             .foregroundStyle(p.ink)
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
+                    .fixedSize()
+                },
+                trailing: {
                     if isSaving {
                         HStack(spacing: 5) {
                             ProgressView().controlSize(.mini).tint(p.rose)
@@ -136,20 +90,72 @@ struct MoodCalendarView: View {
                                 .font(.system(size: 12))
                                 .foregroundStyle(p.inkMuted)
                         }
+                        .fixedSize()
                     } else {
                         Button("回到今天") {
                             Haptics.light()
                             jumpToToday()
                         }
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(p.rose)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(p.sakuraSoft))
+                        .buttonStyle(.plain)
+                        .fixedSize()
                     }
                 }
-            }
-            .task {
-                if records.isEmpty {
-                    await loadMoods()
+            )
+
+            ScrollView {
+                VStack(spacing: 14) {
+                    // Top segmented switcher
+                    Picker("视图", selection: $subMode) {
+                        ForEach(SubMode.allCases) { m in
+                            Text(m.rawValue).tag(m)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    // Quick Check-in Banner if today has no mood yet
+                    if recordsByDate[todayKey] == nil && subMode == .calendar {
+                        todayPromptBanner(p: p)
+                    }
+
+                    // Month Header (shared between Calendar & Charts)
+                    monthHeaderCard(p: p)
+
+                    if subMode == .calendar {
+                        calendarCard(p: p)
+
+                        if let selectedDateKey {
+                            stickerPickerCard(for: selectedDateKey, p: p)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                    } else {
+                        MoodChartsView(
+                            year: viewYear,
+                            month: viewMonth,
+                            daysInMonth: daysInMonth,
+                            points: monthPoints
+                        )
+                    }
+
+                    Spacer(minLength: 110)
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+            }
+            .refreshable {
+                await loadMoods()
+            }
+        }
+        .background {
+            BlogBackgroundView(snowfallEnabled: appState.snowfallEnabled)
+        }
+        .task {
+            if records.isEmpty {
+                await loadMoods()
             }
         }
     }

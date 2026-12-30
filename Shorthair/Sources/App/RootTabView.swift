@@ -103,6 +103,9 @@ struct RootTabView: View {
     private func dockTabButton(_ tab: MainTab, badgeCount: Int = 0, p: BlogPalette) -> some View {
         let isActive = appState.selectedTab == tab
         return Button {
+            if tab == .terminal {
+                appState.clearTerminalBadgeImmediately()
+            }
             if appState.selectedTab != tab {
                 Haptics.selection()
                 withAnimation(.easeInOut(duration: 0.16)) {

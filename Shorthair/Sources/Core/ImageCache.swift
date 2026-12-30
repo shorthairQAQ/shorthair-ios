@@ -1,3 +1,5 @@
+import AVFoundation
+import CryptoKit
 import UIKit
 
 /// High-performance memory + disk image cache for smooth 120Hz scrolling across
@@ -68,6 +70,102 @@ actor ImageCache {
 
     func clearMemory() {
         memory.removeAllObjects()
+    }
+}
+
+/// Asynchronous video first-frame thumbnail cache (memory + disk JPEG) using AVAssetImageGenerator.
+/// Leverages HTTP Range requests on the blog server so remote .mp4/.mov moments show crisp covers
+/// without downloading full video files.
+actor VideoThumbnailCache {
+    static let shared = VideoThumbnailCache()
+
+    private let memory = NSCache<NSString, UIImage>()
+    private var inFlight: [URL: Task<UIImage?, Never>] = [:]
+    private let diskDir: URL?
+
+    init() {
+        memory.countLimit = 80
+        memory.totalCostLimit = 40 * 1024 * 1024
+        if let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
+            let dir = caches.appendingPathComponent("VideoThumbnails", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            self.diskDir = dir
+        } else {
+            self.diskDir = nil
+        }
+    }
+
+    func store(_ image: UIImage, for url: URL) {
+        let key = url.absoluteString as NSString
+        let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+        memory.setObject(image, forKey: key, cost: cost)
+        if let fileURL = diskFileURL(for: url), let jpeg = image.jpegData(compressionQuality: 0.82) {
+            try? jpeg.write(to: fileURL, options: .atomic)
+        }
+    }
+
+    func thumbnail(for url: URL) async -> UIImage? {
+        let key = url.absoluteString as NSString
+        if let hit = memory.object(forKey: key) {
+            return hit
+        }
+        if let fileURL = diskFileURL(for: url),
+           FileManager.default.fileExists(atPath: fileURL.path),
+           let diskImage = UIImage(contentsOfFile: fileURL.path) {
+            let cost = Int(diskImage.size.width * diskImage.size.height * diskImage.scale * diskImage.scale * 4)
+            memory.setObject(diskImage, forKey: key, cost: cost)
+            return diskImage
+        }
+        if let existing = inFlight[url] {
+            return await existing.value
+        }
+
+        let task = Task.detached(priority: .utility) { () -> UIImage? in
+            let asset = AVURLAsset(url: url, options: [
+                "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "Shorthair-iOS/1.0"]
+            ])
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 960, height: 960)
+            generator.requestedTimeToleranceBefore = .positiveInfinity
+            generator.requestedTimeToleranceAfter = .positiveInfinity
+
+            let probeTimes: [CMTime] = [
+                CMTime(seconds: 0.1, preferredTimescale: 600),
+                .zero,
+                CMTime(seconds: 1.0, preferredTimescale: 600)
+            ]
+            for time in probeTimes {
+                if let generated = try? await generator.image(at: time) {
+                    return UIImage(cgImage: generated.image)
+                }
+            }
+            return nil
+        }
+
+        inFlight[url] = task
+        let result = await task.value
+        inFlight[url] = nil
+
+        if let img = result {
+            store(img, for: url)
+        }
+        return result
+    }
+
+    func clearCache() {
+        memory.removeAllObjects()
+        if let dir = diskDir {
+            try? FileManager.default.removeItem(at: dir)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+    }
+
+    private func diskFileURL(for url: URL) -> URL? {
+        guard let dir = diskDir else { return nil }
+        let digest = SHA256.hash(data: Data(url.absoluteString.utf8))
+        let hex = digest.map { String(format: "%02x", $0) }.joined()
+        return dir.appendingPathComponent("\(hex).jpg")
     }
 }
 

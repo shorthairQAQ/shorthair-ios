@@ -100,14 +100,14 @@ struct MomentCardView: View {
             }
 
             // Video Block
-            if let videoPath = moment.playableVideoPath, api.resolveURL(videoPath) != nil {
-                videoCard(isArchivedMissing: false, p: p)
+            if let videoPath = moment.playableVideoPath, let videoURL = api.resolveURL(videoPath) {
+                videoCard(videoURL: videoURL, isArchivedMissing: false, p: p)
             } else if moment.isVideo {
-                videoCard(isArchivedMissing: true, p: p)
+                videoCard(videoURL: nil, isArchivedMissing: true, p: p)
             }
 
             // Photo Grid (1 large / 2x2 / 3x3 matching moments.js)
-            if !photoURLs.isEmpty && !moment.isVideo {
+            if !photoURLs.isEmpty && (moment.playableVideoPath != nil || !moment.isVideo) {
                 photoGrid(urls: photoURLs, p: p)
             }
 
@@ -204,7 +204,7 @@ struct MomentCardView: View {
     }
 
     @ViewBuilder
-    private func videoCard(isArchivedMissing: Bool, p: BlogPalette) -> some View {
+    private func videoCard(videoURL: URL?, isArchivedMissing: Bool, p: BlogPalette) -> some View {
         let durText: String = {
             if moment.isLivePhoto { return "动图" }
             if moment.videoDuration > 0 {
@@ -214,30 +214,98 @@ struct MomentCardView: View {
         }()
 
         ZStack {
-            if let coverURL = photoURLs.first {
-                CachedAsyncImage(url: coverURL, contentMode: .fill) {
-                    Rectangle().fill(p.cardSubBg)
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: 205)
+                .overlay {
+                    if let coverURL = photoURLs.first {
+                        CachedAsyncImage(url: coverURL, contentMode: .fill) {
+                            LinearGradient(
+                                colors: [Color(hex: 0x1A2033), Color(hex: 0x262038)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        }
+                    } else if let videoURL {
+                        VideoThumbnailView(url: videoURL)
+                    } else {
+                        ZStack {
+                            LinearGradient(
+                                colors: [Color(hex: 0x1E2334), Color(hex: 0x2B243A)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            Image(systemName: "film")
+                                .font(.system(size: 28, weight: .light))
+                                .foregroundStyle(.white.opacity(0.35))
+                        }
+                    }
                 }
-                .frame(height: 195)
                 .clipped()
+
+            // Subtle dark vignette for crisp icon contrast
+            LinearGradient(
+                colors: [Color.black.opacity(0.08), Color.black.opacity(0.38)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            // Center Play Circle
+            if isArchivedMissing {
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 12))
+                    Text("\(durText) · 原文件未归档")
+                        .font(.system(size: 12.5, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Color.black.opacity(0.62)))
             } else {
-                Rectangle()
-                    .fill(p.cardSubBg)
-                    .frame(height: 120)
+                ZStack {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .frame(width: 52, height: 52)
+                    Circle()
+                        .fill(Color.black.opacity(0.36))
+                        .frame(width: 52, height: 52)
+                        .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1.2))
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(.white)
+                        .offset(x: 1.5)
+                }
+                .shadow(color: Color.black.opacity(0.35), radius: 10, x: 0, y: 4)
             }
 
-            HStack(spacing: 6) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 12))
-                Text(isArchivedMissing ? "\(durText) · 原文件未归档" : "播放视频 · \(durText)")
-                    .font(.system(size: 12.5, weight: .semibold))
+            // Bottom-right duration / type pill
+            if !isArchivedMissing {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        HStack(spacing: 4) {
+                            Image(systemName: "video.fill")
+                                .font(.system(size: 9.5))
+                            Text(durText)
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(Capsule().fill(Color.black.opacity(0.58)))
+                    }
+                }
+                .padding(10)
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Capsule().fill(Color.black.opacity(0.62)))
         }
+        .frame(height: 205)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(p.cardBorder, lineWidth: 0.8)
+        )
     }
 
     @ViewBuilder
@@ -246,14 +314,18 @@ struct MomentCardView: View {
             Button {
                 onTapPhoto(urls, 0)
             } label: {
-                CachedAsyncImage(url: single, contentMode: .fill) {
-                    Rectangle()
-                        .fill(p.cardSubBg)
-                        .overlay(ProgressView().controlSize(.small))
-                }
-                .frame(maxWidth: .infinity)
-                .frame(maxHeight: 260)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 230)
+                    .overlay {
+                        CachedAsyncImage(url: single, contentMode: .fill) {
+                            Rectangle()
+                                .fill(p.cardSubBg)
+                                .overlay(ProgressView().controlSize(.small))
+                        }
+                    }
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.plain)
         } else {

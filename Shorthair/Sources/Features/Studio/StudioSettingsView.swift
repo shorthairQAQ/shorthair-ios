@@ -38,14 +38,25 @@ struct StudioSettingsView: View {
 
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
-        NavigationStack {
-            ZStack {
-                BlogBackgroundView(snowfallEnabled: appState.snowfallEnabled)
+        VStack(spacing: 0) {
+            BlogTopBar(
+                leading: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(p.rose)
+                        Text("站点")
+                            .font(BlogFont.serif(20, weight: .semibold))
+                            .foregroundStyle(p.ink)
+                    }
+                    .fixedSize()
+                }
+            )
 
-                ScrollView {
-                    VStack(spacing: 16) {
-                        // Site Profile & Live KPIs
-                        siteOverviewCard(p: p)
+            ScrollView {
+                VStack(spacing: 16) {
+                    // Site Profile & Live KPIs
+                    siteOverviewCard(p: p)
 
                         // App Appearance
                         VStack(alignment: .leading, spacing: 12) {
@@ -206,8 +217,9 @@ struct StudioSettingsView: View {
                             Button {
                                 Task {
                                     await ImageCache.shared.clearMemory()
+                                    await VideoThumbnailCache.shared.clearCache()
                                     Haptics.light()
-                                    appState.showToast("已清理图片内存缓存")
+                                    appState.showToast("已清理图片与视频封面缓存")
                                 }
                             } label: {
                                 HStack {
@@ -254,39 +266,28 @@ struct StudioSettingsView: View {
                             .padding(.top, 4)
 
                         Spacer(minLength: 110)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
                 }
-                .refreshable {
-                    await loadStats()
-                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(p.rose)
-                        Text("站点")
-                            .font(BlogFont.serif(19, weight: .semibold))
-                            .foregroundStyle(p.ink)
-                    }
-                }
-            }
-            .confirmationDialog("确定退出登录？", isPresented: $confirmLogout, titleVisibility: .visible) {
-                Button("退出并清除钥匙串凭据", role: .destructive) {
-                    Task { await appState.logout() }
-                }
-                Button("取消", role: .cancel) {}
-            }
-            .onAppear {
-                serverInput = appState.api.baseURLString
-            }
-            .task {
+            .refreshable {
                 await loadStats()
             }
+        }
+        .background {
+            BlogBackgroundView(snowfallEnabled: appState.snowfallEnabled)
+        }
+        .confirmationDialog("确定退出登录？", isPresented: $confirmLogout, titleVisibility: .visible) {
+            Button("退出并清除钥匙串凭据", role: .destructive) {
+                Task { await appState.logout() }
+            }
+            Button("取消", role: .cancel) {}
+        }
+        .onAppear {
+            serverInput = appState.api.baseURLString
+        }
+        .task {
+            await loadStats()
         }
     }
 

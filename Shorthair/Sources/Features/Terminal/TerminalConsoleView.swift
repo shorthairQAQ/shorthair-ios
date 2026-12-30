@@ -44,119 +44,130 @@ struct TerminalConsoleView: View {
 
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
-        NavigationStack {
-            ZStack {
-                BlogBackgroundView(snowfallEnabled: false)
-
-                VStack(spacing: 10) {
-                    // KPI Strip
-                    kpiStrip(p: p)
-
-                    // Category Pills + Search
-                    filterBar(p: p)
-
-                    // Dark Console Shell
-                    consoleShell()
-                        .padding(.bottom, 94)
-                }
-                .padding(.horizontal, 14)
-                .padding(.top, 6)
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+        VStack(spacing: 0) {
+            BlogTopBar(
+                leading: {
                     HStack(spacing: 7) {
                         Image(systemName: "terminal")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(p.rose)
                         Text("终端日志")
-                            .font(BlogFont.serif(19, weight: .semibold))
+                            .font(BlogFont.serif(20, weight: .semibold))
                             .foregroundStyle(p.ink)
                     }
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        Haptics.light()
-                        liveEnabled.toggle()
-                        if liveEnabled {
-                            Task { await fetchLogs(incremental: true) }
+                    .fixedSize()
+                },
+                trailing: {
+                    HStack(spacing: 8) {
+                        Button {
+                            Haptics.light()
+                            liveEnabled.toggle()
+                            if liveEnabled {
+                                Task { await fetchLogs(incremental: true) }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(liveEnabled ? Color(hex: 0x34D399) : p.inkMuted)
+                                    .frame(width: 7, height: 7)
+                                Text(liveEnabled ? "LIVE" : "暂停")
+                                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(liveEnabled ? p.ok : p.inkMuted)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule().fill(liveEnabled ? p.ok.opacity(0.14) : p.cardSubBg)
+                            )
                         }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(liveEnabled ? Color(hex: 0x34D399) : p.inkMuted)
-                                .frame(width: 7, height: 7)
-                            Text(liveEnabled ? "LIVE" : "暂停")
-                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                .foregroundStyle(liveEnabled ? p.ok : p.inkMuted)
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule().fill(liveEnabled ? p.ok.opacity(0.14) : p.cardSubBg)
-                        )
-                    }
-                    .buttonStyle(.plain)
+                        .buttonStyle(.plain)
+                        .fixedSize()
 
-                    Menu {
-                        Button {
-                            autoScroll.toggle()
-                        } label: {
-                            Label(autoScroll ? "暂停自动滚底" : "开启自动滚底", systemImage: autoScroll ? "pause.circle" : "arrow.down.to.line")
-                        }
-                        Button {
-                            Task {
-                                latestSeq = 0
-                                await fetchLogs(incremental: false)
+                        Menu {
+                            Button {
+                                autoScroll.toggle()
+                            } label: {
+                                Label(autoScroll ? "暂停自动滚底" : "开启自动滚底", systemImage: autoScroll ? "pause.circle" : "arrow.down.to.line")
+                            }
+                            Button {
+                                Task {
+                                    latestSeq = 0
+                                    await fetchLogs(incremental: false)
+                                }
+                            } label: {
+                                Label("全量刷新", systemImage: "arrow.clockwise")
+                            }
+                            if !entries.isEmpty {
+                                ShareLink(item: exportLogText) {
+                                    Label("导出 .log 文本", systemImage: "square.and.arrow.up")
+                                }
+                            }
+                            Divider()
+                            Button(role: .destructive) {
+                                confirmClear = true
+                            } label: {
+                                Label("清空后端日志缓冲", systemImage: "trash")
                             }
                         } label: {
-                            Label("全量刷新", systemImage: "arrow.clockwise")
+                            Image(systemName: "ellipsis.circle")
+                                .font(.system(size: 18))
+                                .foregroundStyle(p.inkSecondary)
+                                .frame(width: 34, height: 34)
+                                .contentShape(Rectangle())
                         }
-                        if !entries.isEmpty {
-                            ShareLink(item: exportLogText) {
-                                Label("导出 .log 文本", systemImage: "square.and.arrow.up")
-                            }
-                        }
-                        Divider()
-                        Button(role: .destructive) {
-                            confirmClear = true
-                        } label: {
-                            Label("清空后端日志缓冲", systemImage: "trash")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 17))
-                            .foregroundStyle(p.inkSecondary)
                     }
                 }
+            )
+
+            VStack(spacing: 10) {
+                // KPI Strip
+                kpiStrip(p: p)
+
+                // Category Pills + Search
+                filterBar(p: p)
+
+                // Dark Console Shell
+                consoleShell()
+                    .padding(.bottom, 94)
             }
-            .confirmationDialog("清空后端日志缓冲？", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("清空缓冲区", role: .destructive) {
-                    Task { await clearRemoteBuffer() }
-                }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text("仅清空内存缓冲展示，不会删除服务器已落盘的 app.log 历史。")
+            .padding(.horizontal, 14)
+            .padding(.top, 10)
+        }
+        .background {
+            BlogBackgroundView(snowfallEnabled: false)
+        }
+        .confirmationDialog("清空后端日志缓冲？", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("清空缓冲区", role: .destructive) {
+                Task { await clearRemoteBuffer() }
             }
-            .onChange(of: activeCategory) { _, _ in
-                latestSeq = 0
-                Task { await fetchLogs(incremental: false) }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("仅清空内存缓冲展示，不会删除服务器已落盘的 app.log 历史。")
+        }
+        .onChange(of: isTabActive) { _, active in
+            if active {
+                appState.markTerminalAlertsRead(latestSeq: latestSeq, totalAlerts: counts.error + counts.security)
             }
-            .onChange(of: searchText) { _, _ in
-                latestSeq = 0
-                Task {
-                    try? await Task.sleep(for: .milliseconds(220))
-                    await fetchLogs(incremental: false)
-                }
+        }
+        .onChange(of: activeCategory) { _, _ in
+            latestSeq = 0
+            Task { await fetchLogs(incremental: false) }
+        }
+        .onChange(of: searchText) { _, _ in
+            latestSeq = 0
+            Task {
+                try? await Task.sleep(for: .milliseconds(220))
+                await fetchLogs(incremental: false)
             }
-            .task(id: "\(isTabActive)-\(liveEnabled)-\(scenePhase == .active)") {
-                guard isTabActive, scenePhase == .active else { return }
-                await fetchLogs(incremental: latestSeq > 0)
-                while liveEnabled && isTabActive && scenePhase == .active && !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(2))
-                    guard !Task.isCancelled, liveEnabled, isTabActive, scenePhase == .active else { break }
-                    await fetchLogs(incremental: true)
-                }
+        }
+        .task(id: "\(isTabActive)-\(liveEnabled)-\(scenePhase == .active)") {
+            guard isTabActive, scenePhase == .active else { return }
+            appState.clearTerminalBadgeImmediately()
+            await fetchLogs(incremental: latestSeq > 0)
+            while liveEnabled && isTabActive && scenePhase == .active && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, liveEnabled, isTabActive, scenePhase == .active else { break }
+                await fetchLogs(incremental: true)
             }
         }
     }
@@ -559,7 +570,6 @@ struct TerminalConsoleView: View {
             }
             if let c = res.counts {
                 counts = c
-                appState.terminalAlertCount = c.error + c.security
             }
             if let up = res.uptimeSec { uptimeSec = up }
             if let rss = res.memRssMb { memRssMb = rss }
@@ -574,6 +584,11 @@ struct TerminalConsoleView: View {
             }
             if let seq = res.latestSeq {
                 latestSeq = seq
+            }
+            if isTabActive {
+                appState.markTerminalAlertsRead(latestSeq: latestSeq, totalAlerts: counts.error + counts.security)
+            } else {
+                appState.syncTerminalAlerts(from: res)
             }
         } catch {
             if !incremental {
@@ -594,6 +609,7 @@ struct TerminalConsoleView: View {
         if trimmed.lowercased() == "clear" {
             entries.removeAll()
             cmdBlocks.removeAll()
+            appState.markTerminalAlertsRead(latestSeq: latestSeq, totalAlerts: counts.error + counts.security)
             return
         }
 
@@ -630,6 +646,8 @@ struct TerminalConsoleView: View {
             entries.removeAll()
             cmdBlocks.removeAll()
             latestSeq = 0
+            counts = .empty
+            appState.markTerminalAlertsRead(latestSeq: 0, totalAlerts: 0)
             await fetchLogs(incremental: false)
             appState.showToast("日志缓冲已清空")
         } catch {

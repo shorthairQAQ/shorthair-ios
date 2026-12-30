@@ -87,42 +87,25 @@ struct MomentComposerView: View {
 
     var body: some View {
         let p = BlogPalette.forScheme(colorScheme)
-        NavigationStack {
-            ZStack {
-                BlogBackgroundView(snowfallEnabled: false)
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if restoredDraftBadge {
-                            draftRestoredBanner(p: p)
-                        }
-
-                        writingCanvasCard(p: p)
-
-                        if let publishError {
-                            publishErrorBanner(publishError, p: p)
-                        }
-
-                        weChatOptionsSection(p: p)
-
-                        Spacer(minLength: 32)
+        VStack(spacing: 0) {
+            BlogTopBar(
+                leading: {
+                    Button {
+                        handleCancel()
+                    } label: {
+                        Text("取消")
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundStyle(p.inkSecondary)
+                            .frame(minWidth: 44, minHeight: 36, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                }
-                .scrollDismissesKeyboard(.interactively)
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { handleCancel() }
-                        .font(.system(size: 16))
-                        .foregroundStyle(p.inkSecondary)
-                }
-                ToolbarItem(placement: .principal) {
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                },
+                center: {
                     VStack(spacing: 1) {
                         Text("发说说")
-                            .font(BlogFont.serif(17, weight: .semibold))
+                            .font(BlogFont.serif(17.5, weight: .semibold))
                             .foregroundStyle(p.ink)
                         if isUploadingAny {
                             Text("媒体上传中…")
@@ -130,89 +113,123 @@ struct MomentComposerView: View {
                                 .foregroundStyle(p.rose)
                         }
                     }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                },
+                trailing: {
                     publishToolbarButton(p: p)
+                        .fixedSize()
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    keyboardAccessoryRow(p: p)
-                }
-            }
-            .photosPicker(
-                isPresented: $showPhotoPicker,
-                selection: $photoPickerItems,
-                maxSelectionCount: max(1, maxPhotos - photoAttachments.count),
-                matching: .images
             )
-            .photosPicker(
-                isPresented: $showVideoPicker,
-                selection: $videoPickerItem,
-                matching: .videos
-            )
-            .fullScreenCover(isPresented: $showCamera) {
-                CameraPicker(allowVideo: photoAttachments.isEmpty) { result in
-                    handleCameraResult(result)
-                }
-                .ignoresSafeArea()
-            }
-            .sheet(isPresented: $showSongPicker) {
-                SongPickerSheet(
-                    api: appState.api,
-                    audioPlayer: appState.audioPlayer,
-                    selectedSong: selectedSong,
-                    onSelect: { song in
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                            selectedSong = song
-                        }
-                        autoSaveDraft()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if restoredDraftBadge {
+                        draftRestoredBanner(p: p)
                     }
-                )
+
+                    writingCanvasCard(p: p)
+
+                    if let publishError {
+                        publishErrorBanner(publishError, p: p)
+                    }
+
+                    weChatOptionsSection(p: p)
+
+                    Spacer(minLength: 32)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
             }
-            .fullScreenCover(item: $lightbox) { pres in
-                MediaLightboxView(presentation: pres)
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if textFocused {
+                keyboardAccessoryRow(p: p)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(p.hairline).frame(height: 0.6)
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .confirmationDialog(
-                "保留此次编辑？",
-                isPresented: $showDiscardDialog,
-                titleVisibility: .visible
-            ) {
-                Button("保留草稿") {
+        }
+        .background {
+            BlogBackgroundView(snowfallEnabled: false)
+        }
+        .photosPicker(
+            isPresented: $showPhotoPicker,
+            selection: $photoPickerItems,
+            maxSelectionCount: max(1, maxPhotos - photoAttachments.count),
+            matching: .images
+        )
+        .photosPicker(
+            isPresented: $showVideoPicker,
+            selection: $videoPickerItem,
+            matching: .videos
+        )
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker(allowVideo: photoAttachments.isEmpty) { result in
+                handleCameraResult(result)
+            }
+            .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showSongPicker) {
+            SongPickerSheet(
+                api: appState.api,
+                audioPlayer: appState.audioPlayer,
+                selectedSong: selectedSong,
+                onSelect: { song in
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                        selectedSong = song
+                    }
                     autoSaveDraft()
-                    Haptics.light()
-                    dismiss()
                 }
-                Button("不保留", role: .destructive) {
-                    DraftStore.clear()
-                    appState.hasSavedDraft = false
-                    Haptics.light()
-                    dismiss()
-                }
-                Button("继续编辑", role: .cancel) {}
-            } message: {
-                Text("保留后，下次打开「发说说」会自动恢复文字、已传图片和选好的歌曲。")
-            }
-            .onChange(of: photoPickerItems) { _, newItems in
-                guard !newItems.isEmpty else { return }
-                let batch = newItems
-                photoPickerItems = []
-                processPickedPhotos(batch)
-            }
-            .onChange(of: videoPickerItem) { _, newItem in
-                guard let newItem else { return }
-                videoPickerItem = nil
-                processPickedVideo(newItem)
-            }
-            .onChange(of: text) { _, _ in
+            )
+        }
+        .fullScreenCover(item: $lightbox) { pres in
+            MediaLightboxView(presentation: pres)
+        }
+        .confirmationDialog(
+            "保留此次编辑？",
+            isPresented: $showDiscardDialog,
+            titleVisibility: .visible
+        ) {
+            Button("保留草稿") {
                 autoSaveDraft()
+                Haptics.light()
+                dismiss()
             }
-            .onAppear {
-                hasClipboardImage = UIPasteboard.general.hasImages
-                restoreDraftIfNeeded()
-                // Softly focus editor when starting fresh
-                if text.isEmpty && photoAttachments.isEmpty && selectedSong == nil {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        textFocused = true
-                    }
+            Button("不保留", role: .destructive) {
+                DraftStore.clear()
+                appState.hasSavedDraft = false
+                Haptics.light()
+                dismiss()
+            }
+            Button("继续编辑", role: .cancel) {}
+        } message: {
+            Text("保留后，下次打开「发说说」会自动恢复文字、已传图片和选好的歌曲。")
+        }
+        .onChange(of: photoPickerItems) { _, newItems in
+            guard !newItems.isEmpty else { return }
+            let batch = newItems
+            photoPickerItems = []
+            processPickedPhotos(batch)
+        }
+        .onChange(of: videoPickerItem) { _, newItem in
+            guard let newItem else { return }
+            videoPickerItem = nil
+            processPickedVideo(newItem)
+        }
+        .onChange(of: text) { _, _ in
+            autoSaveDraft()
+        }
+        .onAppear {
+            hasClipboardImage = UIPasteboard.general.hasImages
+            restoreDraftIfNeeded()
+            // Softly focus editor when starting fresh
+            if text.isEmpty && photoAttachments.isEmpty && selectedSong == nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    textFocused = true
                 }
             }
         }
@@ -579,22 +596,31 @@ struct MomentComposerView: View {
     private func videoPreviewCard(video: LocalVideoAttachment, p: BlogPalette) -> some View {
         VStack(spacing: 8) {
             ZStack {
-                if let thumb = video.thumbnail {
-                    Image(uiImage: thumb)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(height: 190)
-                        .clipped()
-                } else {
-                    Rectangle()
-                        .fill(Color.black.opacity(0.82))
-                        .frame(height: 190)
-                        .overlay(
-                            Image(systemName: "film")
-                                .font(.system(size: 32))
-                                .foregroundStyle(.white.opacity(0.6))
-                        )
-                }
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 195)
+                    .overlay {
+                        if let thumb = video.thumbnail {
+                            Image(uiImage: thumb)
+                                .resizable()
+                                .scaledToFill()
+                        } else if let remotePath = video.uploadState.uploadedPath,
+                                  let remoteURL = appState.api.resolveURL(remotePath) {
+                            VideoThumbnailView(url: remoteURL)
+                        } else {
+                            ZStack {
+                                LinearGradient(
+                                    colors: [Color(hex: 0x1A2033), Color(hex: 0x262038)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                                Image(systemName: "film")
+                                    .font(.system(size: 32))
+                                    .foregroundStyle(.white.opacity(0.55))
+                            }
+                        }
+                    }
+                    .clipped()
 
                 // Status scrim
                 switch video.uploadState {
@@ -776,11 +802,19 @@ struct MomentComposerView: View {
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 960, height: 960)
-        let thumb: UIImage?
-        if let generated = try? await generator.image(at: CMTime(seconds: 0.2, preferredTimescale: 600)) {
-            thumb = UIImage(cgImage: generated.image)
-        } else {
-            thumb = nil
+        generator.requestedTimeToleranceBefore = .positiveInfinity
+        generator.requestedTimeToleranceAfter = .positiveInfinity
+        var thumb: UIImage?
+        let probeTimes: [CMTime] = [
+            CMTime(seconds: 0.2, preferredTimescale: 600),
+            .zero,
+            CMTime(seconds: 1.0, preferredTimescale: 600)
+        ]
+        for t in probeTimes {
+            if let generated = try? await generator.image(at: t) {
+                thumb = UIImage(cgImage: generated.image)
+                break
+            }
         }
 
         let ext = fileURL.pathExtension.isEmpty ? "mp4" : fileURL.pathExtension.lowercased()
@@ -809,6 +843,10 @@ struct MomentComposerView: View {
                 }
                 if videoAttachment?.id == attachmentId {
                     videoAttachment?.uploadState = .uploaded(remotePath)
+                    if let thumb = videoAttachment?.thumbnail,
+                       let remoteURL = appState.api.resolveURL(remotePath) {
+                        await VideoThumbnailCache.shared.store(thumb, for: remoteURL)
+                    }
                     Haptics.success()
                     autoSaveDraft()
                 }

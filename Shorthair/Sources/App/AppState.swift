@@ -53,6 +53,18 @@ final class AppState {
     var siteSettings: SiteSettings = .default
     var terminalAlertCount = 0
 
+    private var lastReadTerminalSeq: Int {
+        didSet {
+            UserDefaults.standard.set(lastReadTerminalSeq, forKey: "shorthair.terminal.lastReadSeq")
+        }
+    }
+
+    private var lastReadAlertTotal: Int {
+        didSet {
+            UserDefaults.standard.set(lastReadAlertTotal, forKey: "shorthair.terminal.lastReadAlertTotal")
+        }
+    }
+
     var momentsRefreshToken = UUID()
     var lastPublishedMoment: Moment?
     var hasSavedDraft: Bool = DraftStore.load() != nil
@@ -89,6 +101,8 @@ final class AppState {
         }
 
         self.biometricLockEnabled = UserDefaults.standard.bool(forKey: "shorthair.security.biometric")
+        self.lastReadTerminalSeq = UserDefaults.standard.integer(forKey: "shorthair.terminal.lastReadSeq")
+        self.lastReadAlertTotal = UserDefaults.standard.integer(forKey: "shorthair.terminal.lastReadAlertTotal")
     }
 
     func bootstrap() async {
@@ -125,8 +139,65 @@ final class AppState {
         if let settings = try? await api.fetchSiteSettings() {
             siteSettings = settings
         }
-        if let logs = try? await api.fetchLogs(category: .all, limit: 10), let c = logs.counts {
-            terminalAlertCount = c.error + c.security
+        let since = lastReadTerminalSeq > 0 ? lastReadTerminalSeq : 0
+        if let logs = try? await api.fetchLogs(category: .all, since: since, limit: 100) {
+            syncTerminalAlerts(from: logs)
+        }
+    }
+
+    func clearTerminalBadgeImmediately() {
+        terminalAlertCount = 0
+    }
+
+    func markTerminalAlertsRead(latestSeq: Int, totalAlerts: Int) {
+        if latestSeq > 0 {
+            lastReadTerminalSeq = latestSeq
+        }
+        lastReadAlertTotal = max(0, totalAlerts)
+        terminalAlertCount = 0
+    }
+
+    func syncTerminalAlerts(from response: LogsResponse) {
+        let totalAlerts = (response.counts?.error ?? 0) + (response.counts?.security ?? 0)
+        let seq = response.latestSeq ?? 0
+
+        if selectedTab == .terminal {
+            markTerminalAlertsRead(latestSeq: seq, totalAlerts: totalAlerts)
+            return
+        }
+
+        if seq == 0 {
+            lastReadTerminalSeq = 0
+            lastReadAlertTotal = 0
+            terminalAlertCount = 0
+            return
+        }
+
+        if lastReadTerminalSeq > 0 && seq < lastReadTerminalSeq {
+            lastReadTerminalSeq = 0
+            lastReadAlertTotal = 0
+        }
+
+        if lastReadTerminalSeq > 0 && seq <= lastReadTerminalSeq {
+            terminalAlertCount = 0
+            return
+        }
+
+        if lastReadTerminalSeq > 0 {
+            let delta = totalAlerts - lastReadAlertTotal
+            if delta > 0 {
+                terminalAlertCount = delta
+            } else {
+                let fresh = (response.list ?? []).filter {
+                    $0.seq > lastReadTerminalSeq && ($0.level == "error" || $0.level == "security" || $0.cat == "security")
+                }.count
+                terminalAlertCount = fresh
+                if fresh == 0 {
+                    lastReadAlertTotal = totalAlerts
+                }
+            }
+        } else {
+            terminalAlertCount = totalAlerts
         }
     }
 

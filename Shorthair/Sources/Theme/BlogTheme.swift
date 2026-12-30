@@ -168,58 +168,132 @@ extension Color {
 
 /// Blog-inspired ambient background layer (soft rose-lavender stationery wash in light mode;
 /// subtle blurred Ginzan Onsen winter night backdrop + optional snowfall in dark mode).
+/// Strictly bounded via GeometryReader so widescreen images never expand parent layout width.
 struct BlogBackgroundView: View {
     @Environment(\.colorScheme) private var colorScheme
     var snowfallEnabled: Bool = true
 
     var body: some View {
-        ZStack {
-            if colorScheme == .dark {
-                Color(hex: 0x101420)
-                Image("WinterBackdrop")
-                    .resizable()
-                    .scaledToFill()
-                    .blur(radius: 18)
-                    .opacity(0.28)
-                    .clipped()
-                LinearGradient(
-                    colors: [
-                        Color(hex: 0x101420, alpha: 0.72),
-                        Color(hex: 0x14192A, alpha: 0.86),
-                        Color(hex: 0x0E121D, alpha: 0.94)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                if snowfallEnabled {
-                    SnowfallOverlayView()
-                        .opacity(0.75)
+        GeometryReader { geo in
+            ZStack {
+                if colorScheme == .dark {
+                    Color(hex: 0x101420)
+                    Image("WinterBackdrop")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                        .blur(radius: 18)
+                        .opacity(0.28)
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0x101420, alpha: 0.72),
+                            Color(hex: 0x14192A, alpha: 0.86),
+                            Color(hex: 0x0E121D, alpha: 0.94)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    if snowfallEnabled {
+                        SnowfallOverlayView()
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .opacity(0.75)
+                    }
+                } else {
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0xFFF7FA),
+                            Color(hex: 0xF7F6F3),
+                            Color(hex: 0xF5EFFF)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    RadialGradient(
+                        colors: [Color(hex: 0xFFD6E8, alpha: 0.28), Color.clear],
+                        center: .topTrailing,
+                        startRadius: 10,
+                        endRadius: 340
+                    )
+                    RadialGradient(
+                        colors: [Color(hex: 0xEADCFF, alpha: 0.26), Color.clear],
+                        center: .bottomLeading,
+                        startRadius: 10,
+                        endRadius: 320
+                    )
                 }
-            } else {
-                LinearGradient(
-                    colors: [
-                        Color(hex: 0xFFF7FA),
-                        Color(hex: 0xF7F6F3),
-                        Color(hex: 0xF5EFFF)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                RadialGradient(
-                    colors: [Color(hex: 0xFFD6E8, alpha: 0.28), Color.clear],
-                    center: .topTrailing,
-                    startRadius: 10,
-                    endRadius: 340
-                )
-                RadialGradient(
-                    colors: [Color(hex: 0xEADCFF, alpha: 0.26), Color.clear],
-                    center: .bottomLeading,
-                    startRadius: 10,
-                    endRadius: 320
-                )
             }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
+/// Clean frosted top header bar replacing UIKit UINavigationBar toolbars on tabs and modal sheets.
+/// Prevents text truncation and avoids unwanted glass pill wrappers around non-interactive titles.
+struct BlogTopBar<Leading: View, Center: View, Trailing: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private let leading: Leading
+    private let center: Center
+    private let trailing: Trailing
+
+    init(
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder center: () -> Center,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.leading = leading()
+        self.center = center()
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        let p = BlogPalette.forScheme(colorScheme)
+        ZStack {
+            center
+                .frame(maxWidth: .infinity)
+                .allowsHitTesting(false)
+
+            HStack(spacing: 10) {
+                leading
+                Spacer(minLength: 8)
+                trailing
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 50)
+        .background(.ultraThinMaterial, ignoresSafeAreaEdges: .top)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(p.hairline)
+                .frame(height: 0.6)
+        }
+    }
+}
+
+extension BlogTopBar where Center == EmptyView {
+    init(
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.init(leading: leading, center: { EmptyView() }, trailing: trailing)
+    }
+}
+
+extension BlogTopBar where Trailing == EmptyView {
+    init(
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder center: () -> Center
+    ) {
+        self.init(leading: leading, center: center, trailing: { EmptyView() })
+    }
+}
+
+extension BlogTopBar where Center == EmptyView, Trailing == EmptyView {
+    init(@ViewBuilder leading: () -> Leading) {
+        self.init(leading: leading, center: { EmptyView() }, trailing: { EmptyView() })
     }
 }
 
