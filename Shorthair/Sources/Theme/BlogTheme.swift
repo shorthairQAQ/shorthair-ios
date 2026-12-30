@@ -74,11 +74,11 @@ struct BlogPalette {
         if scheme == .dark {
             return BlogPalette(
                 isDark: true,
-                sakura: Color(hex: 0xFF9ECD),
-                sakuraSoft: Color(hex: 0xFFB3D1, alpha: 0.18),
+                sakura: Color(hex: 0xF59AB9),
+                sakuraSoft: Color(hex: 0xF284AE, alpha: 0.16),
                 rose: Color(hex: 0xF284AE),
-                lavender: Color(hex: 0xC6A4F7),
-                lavenderSoft: Color(hex: 0xB58AE8, alpha: 0.20),
+                lavender: Color(hex: 0xE6A1BC),
+                lavenderSoft: Color(hex: 0xF284AE, alpha: 0.14),
                 canvas: Color(hex: 0x101420),
                 cardBg: Color(hex: 0x161B2B, alpha: 0.84),
                 cardSubBg: Color(hex: 0x1D2336, alpha: 0.88),
@@ -99,11 +99,11 @@ struct BlogPalette {
         } else {
             return BlogPalette(
                 isDark: false,
-                sakura: Color(hex: 0xFF9ECD),
-                sakuraSoft: Color(hex: 0xFFD6E8, alpha: 0.55),
-                rose: Color(hex: 0xC96288),
-                lavender: Color(hex: 0xB58AE8),
-                lavenderSoft: Color(hex: 0xEADCFF, alpha: 0.65),
+                sakura: Color(hex: 0xF08CB2),
+                sakuraSoft: Color(hex: 0xFAD7E6, alpha: 0.58),
+                rose: Color(hex: 0xD96B95),
+                lavender: Color(hex: 0xC47A98),
+                lavenderSoft: Color(hex: 0xF5DCE7, alpha: 0.65),
                 canvas: Color(hex: 0xF7F6F3),
                 cardBg: Color.white.opacity(0.92),
                 cardSubBg: Color(hex: 0xFBFAF8),
@@ -126,19 +126,22 @@ struct BlogPalette {
 
     var primaryGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: 0xFF96C5), Color(hex: 0xB58AE8)],
+            colors: isDark
+                ? [Color(hex: 0xF284AE), Color(hex: 0xE674A0)]
+                : [Color(hex: 0xEB7DA7), Color(hex: 0xD96B95)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
     }
 
+    /// Clean, understated matte sakura-rose fill matching the iOS toggle tint (zero purple).
     var roseButtonGradient: LinearGradient {
         LinearGradient(
             colors: isDark
-                ? [Color(hex: 0xF078A8), Color(hex: 0xB887EE)]
-                : [Color(hex: 0xDC6C99), Color(hex: 0xA87CE0)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
+                ? [Color(hex: 0xF082AC), Color(hex: 0xE4729E)]
+                : [Color(hex: 0xE4759F), Color(hex: 0xD5648F)],
+            startPoint: .top,
+            endPoint: .bottom
         )
     }
 }
@@ -202,21 +205,21 @@ struct BlogBackgroundView: View {
                 } else {
                     LinearGradient(
                         colors: [
-                            Color(hex: 0xFFF7FA),
+                            Color(hex: 0xFFF8FA),
                             Color(hex: 0xF7F6F3),
-                            Color(hex: 0xF5EFFF)
+                            Color(hex: 0xFDF2F6)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                     RadialGradient(
-                        colors: [Color(hex: 0xFFD6E8, alpha: 0.28), Color.clear],
+                        colors: [Color(hex: 0xFAD7E6, alpha: 0.30), Color.clear],
                         center: .topTrailing,
                         startRadius: 10,
                         endRadius: 340
                     )
                     RadialGradient(
-                        colors: [Color(hex: 0xEADCFF, alpha: 0.26), Color.clear],
+                        colors: [Color(hex: 0xF7DCE8, alpha: 0.22), Color.clear],
                         center: .bottomLeading,
                         startRadius: 10,
                         endRadius: 320

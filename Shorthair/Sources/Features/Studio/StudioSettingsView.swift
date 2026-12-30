@@ -204,7 +204,7 @@ struct StudioSettingsView: View {
                                                 .frame(width: 56, height: 36)
                                         }
                                     }
-                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(p.roseButtonGradient))
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(p.rose))
                                     .disabled(isTestingPing)
                                     .buttonStyle(.plain)
                                 }

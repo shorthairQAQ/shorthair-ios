@@ -96,15 +96,19 @@ struct MomentsFeedView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "camera.fill")
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .font(.system(size: 13, weight: .semibold))
                                 Text("发说说")
                                     .font(.system(size: 13.5, weight: .semibold))
                             }
                             .foregroundStyle(.white)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 7)
-                            .background(Capsule().fill(p.roseButtonGradient))
-                            .shadow(color: p.rose.opacity(0.28), radius: 6, x: 0, y: 3)
+                            .background(
+                                Capsule()
+                                    .fill(p.rose)
+                                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                            )
+                            .shadow(color: p.rose.opacity(0.22), radius: 5, x: 0, y: 2)
                         }
                         .buttonStyle(.plain)
                         .fixedSize()
@@ -284,7 +288,7 @@ struct MomentsFeedView: View {
                             .scaledToFill()
                     } else {
                         LinearGradient(
-                            colors: [Color(hex: 0xFFE3F0), Color(hex: 0xEFE3FF), Color(hex: 0xFFF9FB)],
+                            colors: [Color(hex: 0xFFE8F1), Color(hex: 0xFCEEF4), Color(hex: 0xFFF9FB)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -393,18 +397,14 @@ struct MomentsFeedView: View {
                         } label: {
                             Text(item.rawValue)
                                 .font(.system(size: 12.5, weight: active ? .semibold : .medium))
-                                .foregroundStyle(active ? .white : p.inkSecondary)
+                                .foregroundStyle(active ? p.rose : p.inkSecondary)
                                 .padding(.horizontal, 13)
                                 .padding(.vertical, 6)
                                 .background(
-                                    Capsule().fill(
-                                        active
-                                            ? AnyShapeStyle(p.roseButtonGradient)
-                                            : AnyShapeStyle(p.cardBg)
-                                    )
+                                    Capsule().fill(active ? p.sakuraSoft : p.cardBg)
                                 )
                                 .overlay(
-                                    Capsule().stroke(active ? Color.clear : p.cardBorder, lineWidth: 1)
+                                    Capsule().stroke(active ? p.rose.opacity(0.45) : p.cardBorder, lineWidth: 1)
                                 )
                         }
                         .buttonStyle(.plain)

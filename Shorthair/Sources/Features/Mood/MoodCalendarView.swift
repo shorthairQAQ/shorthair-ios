@@ -186,7 +186,7 @@ struct MoodCalendarView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(Capsule().fill(p.roseButtonGradient))
+                    .background(Capsule().fill(p.rose))
             }
             .blogPaperCard(cornerRadius: 16, padding: 13)
         }
@@ -213,7 +213,7 @@ struct MoodCalendarView: View {
                 Text("\(viewMonth)月")
                     .font(BlogFont.serif(22, weight: .bold))
                     .foregroundStyle(p.ink)
-                Text("\(viewYear)年 · 已记 \(monthPoints.count) 天")
+                Text("\(String(viewYear))年 · 已记 \(monthPoints.count) 天")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(p.moodMuted)
             }

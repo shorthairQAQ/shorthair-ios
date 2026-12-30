@@ -55,7 +55,7 @@ struct RootTabView: View {
             dockTabButton(.moments, p: p)
             dockTabButton(.mood, p: p)
 
-            // Central Elevated WeChat-Quick Compose Trigger
+            // Central WeChat-Quick Compose Trigger (refined matte sakura-rose matching toggle tint)
             Button {
                 Haptics.medium()
                 appState.showMomentComposer = true
@@ -63,11 +63,15 @@ struct RootTabView: View {
                 ZStack(alignment: .topTrailing) {
                     ZStack {
                         Circle()
-                            .fill(p.roseButtonGradient)
-                            .frame(width: 48, height: 48)
-                            .shadow(color: p.rose.opacity(0.36), radius: 10, x: 0, y: 4)
+                            .fill(p.rose)
+                            .frame(width: 44, height: 44)
+                            .overlay(
+                                Circle()
+                                    .stroke(Color.white.opacity(colorScheme == .dark ? 0.22 : 0.35), lineWidth: 0.9)
+                            )
+                            .shadow(color: p.rose.opacity(0.26), radius: 8, x: 0, y: 3)
                         Image(systemName: "plus")
-                            .font(.system(size: 21, weight: .bold))
+                            .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(.white)
                     }
                     if hasDraft {

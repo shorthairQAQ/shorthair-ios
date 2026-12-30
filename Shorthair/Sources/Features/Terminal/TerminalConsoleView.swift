@@ -226,17 +226,13 @@ struct TerminalConsoleView: View {
                         } label: {
                             Text(cat.label)
                                 .font(.system(size: 12, weight: active ? .semibold : .medium))
-                                .foregroundStyle(active ? .white : p.inkSecondary)
+                                .foregroundStyle(active ? p.rose : p.inkSecondary)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 5.5)
                                 .background(
-                                    Capsule().fill(
-                                        active
-                                            ? AnyShapeStyle(p.roseButtonGradient)
-                                            : AnyShapeStyle(p.cardBg)
-                                    )
+                                    Capsule().fill(active ? p.sakuraSoft : p.cardBg)
                                 )
-                                .overlay(Capsule().stroke(active ? Color.clear : p.cardBorder, lineWidth: 1))
+                                .overlay(Capsule().stroke(active ? p.rose.opacity(0.45) : p.cardBorder, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }

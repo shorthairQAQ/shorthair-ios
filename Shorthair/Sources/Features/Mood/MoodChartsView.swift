@@ -69,7 +69,7 @@ struct MoodChartsView: View {
                 Image(systemName: "chart.xyaxis.line")
                     .font(.system(size: 30, weight: .light))
                     .foregroundStyle(p.inkMuted)
-                Text("\(year)年\(month)月还没有心情记录～")
+                Text("\(String(year))年\(month)月还没有心情记录～")
                     .font(.system(size: 14.5))
                     .foregroundStyle(p.inkMuted)
                 Text("切回「日历」点选日期贴上贴纸，这里会自动生成本月曲线")
@@ -145,7 +145,7 @@ struct MoodChartsView: View {
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(
                             LinearGradient(
-                                colors: [p.sakura.opacity(0.32), p.lavender.opacity(0.04)],
+                                colors: [p.rose.opacity(0.32), p.rose.opacity(0.03)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
